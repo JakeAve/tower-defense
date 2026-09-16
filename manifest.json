@@ -1,15 +1,27 @@
 {
+  "id": "/golden-dome/index.html",
   "name": "GOLDEN DOME",
   "short_name": "Golden Dome",
   "description": "Missile-defense tower defense. Build batteries on the high ground and shoot missiles out of the sky.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["games"],
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "landscape",
+  "launch_handler": { "client_mode": "navigate-existing" },
   "background_color": "#0b1220",
   "theme_color": "#0b1220",
   "icons": [
-    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "shot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Batteries on the ridgeline intercepting an incoming salvo" },
+    { "src": "shot-narrow.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "Batteries on the ridgeline intercepting an incoming salvo" }
   ]
 }

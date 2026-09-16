@@ -5,19 +5,52 @@ description: Use when touching Golden Dome's PWA layer — sw.js, manifest.json,
 
 # Golden Dome PWA
 
-Site: https://jakeave.github.io/golden-dome/ (GitHub Pages, static). `manifest.json` (`display: fullscreen`, scope `./`), `sw.js`, `icon-512.png`, `apple-touch-icon.png`. Both pages register `sw.js` and carry `apple-mobile-web-app-capable` for iOS fullscreen.
+Site: https://jakeave.github.io/golden-dome/ (GitHub Pages, static). `manifest.json` (`display: fullscreen`, scope `./`), `sw.js`, icons, `splash.png`, `shot-*.png`. Both pages register `sw.js` and carry `apple-mobile-web-app-capable` for iOS fullscreen.
 
 ## How sw.js works
 
-- `VERSION` names the cache. `ASSETS` is the precache list (pages, `sim/*.js`, icons, manifest).
-- Fetch: cache-first, refresh in background, `ignoreSearch` so every `play.html?map=..&seed=..` maps to the one cached page.
+- `VERSION` names the cache. `ASSETS` is the precache list (pages, `sim/*.js`, the four icons, manifest).
+- Install precaches with `new Request(a, { cache: 'reload' })`. **Do not drop that option** — plain `addAll` may be served from the HTTP cache and quietly refill the new `VERSION` with exactly the bytes the bump was meant to drop.
+- Fetch: cache-first, refresh in background, `ignoreSearch` so every `play.html?map=..&seed=..` maps to the one cached page. A miss awaits the network and falls back to `Response.error()` — never `undefined`, which would make `respondWith` throw.
 - `activate` deletes every cache whose name isn't `VERSION`.
+- `splash.png` and the two `shot-*.png` screenshots are deliberately **not** precached: install-UI only, never needed offline, and `splash.png` is 2048².
 
 ## The rule
 
-**Any change to a file in `ASSETS` needs a `VERSION` bump** (`gd-v1` → `gd-v2`). Otherwise installed clients keep the old build until the background refresh happens to win. `deno task sw-check` (in pre-commit) enforces this: it fails when a precached file is staged and `VERSION` equals HEAD's. It also fails if an `ASSETS` entry doesn't exist on disk.
+**Any change to a file in `ASSETS` needs a `VERSION` bump** (`gd-v3` → `gd-v4`). Otherwise installed clients keep the old build until the background refresh happens to win. `deno task sw-check` (in pre-commit) enforces this: it fails when a precached file is staged and `VERSION` equals HEAD's. It also fails if an `ASSETS` entry doesn't exist on disk.
 
 New asset the game loads at runtime? Add it to `ASSETS` and bump `VERSION`.
+
+## How a new build reaches a running client
+
+`install` calls `skipWaiting()` and `activate` calls `clients.claim()`, so a new worker takes over as soon as it is fetched — which fires `controllerchange` in every open page.
+
+- `index.html` reloads immediately on `controllerchange`, **but only if `navigator.serviceWorker.controller` was already set at load**. Without that guard the first-ever worker's `clients.claim()` reloads every new visitor for nothing.
+- `play.html` sets a `pendingUpdate` flag and shows an `UPDATE READY` toast, then reloads from the rAF loop only once `game.phase === 'build'` — never mid-wave. The save is a deterministic command log that replays, so the reload is lossless.
+- Both pages call `reg.update()` on `visibilitychange`, so an installed app that is never fully closed still notices a deploy.
+
+## Icons
+
+| file | role |
+|---|---|
+| `apple-touch-icon.png` 180 | iOS home screen |
+| `icon-192.png` | Android launcher / `any` |
+| `icon-512.png` | splash + store, `any` |
+| `icon-maskable-512.png` | `maskable` **only** |
+
+The maskable one is a separate file because Android masks it to a circle: the art is scaled to the inner 80% safe zone (410px) on a `#0b1220` field. Never give one file `"any maskable"` — the `any` slot then gets an over-padded icon, or the mask crops the art.
+
+Regenerate from `icon-512.png` with `sips` + PIL; see `docs/plans/2026-09-16-pwa-hardening.md` for the exact recipe.
+
+## Screenshots
+
+`shot-wide.png` 1280×720 and `shot-narrow.png` 720×1280 feed Chrome's rich install dialog. `sizes` in the manifest must match the file exactly or Chrome drops them. Regenerate by serving the game, driving it to a busy wave via `window.GD`, and `toDataURL()` on the canvas (backing store is 2× — `FINE = 2`, so 1248×576), then letterbox onto the target size in PIL.
+
+## Other lifecycle bits in play.html
+
+- `visibilitychange` resumes the `AudioContext` — iOS suspends it on background and nothing else brings it back, so sound would die permanently after one task-switch.
+- Screen wake lock is taken on the first user gesture and re-taken on becoming visible; it auto-releases whenever the page hides, so the `release` handler clears the handle.
+- `fit()` measures `documentElement.clientWidth/Height`, **not** `innerWidth/Height` — the latter includes a desktop scrollbar and makes the canvas ~15px too wide. It scales below 1× too; a `Math.max(1, …)` floor used to clip the 624px canvas on any phone in portrait.
 
 ## Verify locally
 
@@ -25,5 +58,7 @@ New asset the game loads at runtime? Add it to `ASSETS` and bump `VERSION`.
 deno task serve
 ```
 Open http://localhost:4507/, DevTools → Application → Service Workers (should be activated) → Cache Storage `gd-vN` should list every `ASSETS` entry. Toggle Offline, reload `/play.html?map=valley&seed=1` — canvas must render. Headless: navigate, then `await navigator.serviceWorker.ready; (await (await caches.open('gd-vN')).keys()).length`.
+
+Note: the in-app Claude Browser pane cannot register a service worker at all ("unknown error occurred when fetching the script"). Use Playwright or a real browser for any SW check; the pane is fine for layout and gameplay.
 
 Stale SW while developing: DevTools → Application → Service Workers → "Update on reload" / Unregister.

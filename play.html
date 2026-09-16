@@ -9,6 +9,8 @@
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golden Dome">
+<link rel="apple-touch-startup-image" href="splash.png">
 <meta property="og:title" content="GOLDEN DOME — Missile Defense Tower Defense">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GOLDEN DOME">
@@ -29,7 +31,13 @@
     background: #0b1220;
     display: grid;
     place-items: center;
-    overflow: hidden
+    overflow: hidden;
+    /* no pull-to-refresh, no text selection, no iOS long-press callout, no grey tap flash */
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent
   }
 
   /* keep the game out from under iPhone rounded corners / Dynamic Island / home bar (viewport-fit=cover) */
@@ -40,12 +48,32 @@
 
   canvas {
     image-rendering: pixelated;
-    image-rendering: crisp-edges
+    image-rendering: crisp-edges;
+    touch-action: none
+  }
+
+  /* landscape is the playable orientation; portrait still fits, so hint rather than block */
+  #rot {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    text-align: center;
+    color: #9aa6b2;
+    font: bold 12px ui-monospace, Menlo, monospace
+  }
+
+  @media (orientation: portrait) {
+    #rot {
+      display: block
+    }
   }
 </style>
 <canvas id=c width=624 height=288></canvas>
 <a href="." id=back style="position:fixed;top:max(6px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));color:#9aa6b2;font:bold 12px ui-monospace,Menlo,monospace;text-decoration:none">◀ MAPS</a>
 <a href="#" id=snd title="Sound effects" style="position:fixed;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));color:#9aa6b2;font:bold 12px ui-monospace,Menlo,monospace;text-decoration:none;display:flex;align-items:center;gap:4px"><svg width=14 height=12 viewBox="0 0 14 12" fill="currentColor"><path d="M0 4h3l4-4v12L3 8H0z"/><path id=wav d="M9 3.5a3 3 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.5"/><path id=wav2 d="M11 1.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.5"/><path id=mute d="M9 3l4 6M13 3l-4 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span id=sndTxt></span></a>
+<div id=rot>▚ ROTATE FOR A BIGGER VIEW</div>
 <div id=boot style="position:fixed;inset:0;display:grid;place-items:center;color:#c2ccd6;font:14px ui-monospace,Menlo,monospace;text-align:center;padding:1em">Loading… if this stays, serve over HTTP: <code>deno task serve</code> → http://localhost:4507/</div>
 <script>navigator.serviceWorker?.register("sw.js");</script>
 <script type="module">
@@ -77,7 +105,8 @@
   g.imageSmoothingEnabled = false;
   function fit() {
     const b = getComputedStyle(document.body), p = k => parseFloat(b[k]) || 0;
-    const s = Math.max(1, Math.min((innerWidth - p('paddingLeft') - p('paddingRight')) / W, (innerHeight - p('paddingTop') - p('paddingBottom')) / H));
+    const d = document.documentElement;   // clientWidth excludes a desktop scrollbar; innerWidth does not
+    const s = Math.min((d.clientWidth - p('paddingLeft') - p('paddingRight')) / W, (d.clientHeight - p('paddingTop') - p('paddingBottom')) / H);
     c.style.width = (W * s | 0) + 'px'; c.style.height = (H * s | 0) + 'px';
   }
   // iOS standalone can report 0 insets until rotation settles; refit after orientation changes too.
@@ -391,7 +420,7 @@
 
 
   // ---- sound (synth, no assets) ------------------------------------------------
-  let AC = null; const unmute = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); };
+  let AC = null; const unmute = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); lock(); };
   // wave: oscillator type, or 'sweep' = bandpass-filtered noise sliding f0→f1 (jet/missile screech). noise adds a hiss burst. dist = waveshaper crunch
   const SFX = {
     lug: ['sweep', 1800, 400, 1.1, 0.5, 0], needle: ['sweep', 5000, 1800, 0.5, 0.35, 0], hive: ['sawtooth', 2400, 700, 1.0, 0.1, 1],
@@ -672,6 +701,19 @@
     else if (e.t === 'shake') shake = Math.max(shake, e.n);
     else if (e.t === 'toast') toast = { txt: e.txt, t: 360 };
   }
+  // ---- lifecycle: audio, wake lock, deploys ------------------------------------
+  // iOS suspends the AudioContext on background and never resumes it; the screen sleeps through a long
+  // build phase; and a new service worker would otherwise sit unused until the tab is closed.
+  let wl = null, pendingUpdate = false;
+  const lock = () => { navigator.wakeLock?.request('screen').then(w => { wl = w; w.addEventListener('release', () => { wl = null; }); }, () => {}); };
+  addEventListener('visibilitychange', () => {
+    if (document.hidden) { save(); return; }
+    AC?.resume();
+    if (!wl) lock();
+    navigator.serviceWorker?.getRegistration().then(r => r?.update(), () => {});
+  });
+  navigator.serviceWorker?.addEventListener('controllerchange', () => { pendingUpdate = true; toast = { txt: 'UPDATE READY', t: 360 }; });
+
   let acc = 0;
   (function loop() {
     acc += leaving ? 0 : speed;
@@ -680,6 +722,8 @@
     if (shake > 0) shake = Math.max(0, shake - speed);
     if (toast && (toast.t -= speed) <= 0) toast = null;
     draw();
+    // A new build only swaps in between waves — the save log is deterministic, so the reload is lossless.
+    if (pendingUpdate && game.phase === 'build') { save(); location.reload(); return; }
     requestAnimationFrame(loop);
   })();
   const inPlay = () => game.phase !== 'over' && game.phase !== 'win' && (game.wave > 0 || batteries().length > 0);

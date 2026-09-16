@@ -9,6 +9,8 @@
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golden Dome">
+<link rel="apple-touch-startup-image" href="splash.png">
 <meta property="og:title" content="GOLDEN DOME — Missile Defense Tower Defense">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GOLDEN DOME">
@@ -46,6 +48,8 @@
   .seg label:has(:checked) { background: #ffc94d; color: #0b1220; }
   .seg label:hover { color: #ffc94d; }
   .seg label:has(:checked):hover { color: #0b1220; }
+  #install { display: none; font: inherit; background: #1d222b; color: #ffc94d; border: 2px solid #404a58; padding: 10px 14px; letter-spacing: 0.15em; cursor: pointer; }
+  #install:hover, #install:focus { border-color: #ffc94d; outline: none; }
 </style>
 <h1>GOLDEN DOME</h1>
 <p>pick a map</p>
@@ -55,8 +59,16 @@
   <fieldset class="seg" id="diff"><b>DIFFICULTY</b>
     <label>EASY<input type="radio" name="diff" value="easy"></label><label>NORMAL<input type="radio" name="diff" value="normal" checked></label><label>HARD<input type="radio" name="diff" value="hard"></label><label>EXPERT<input type="radio" name="diff" value="expert"></label>
   </fieldset>
+  <button id="install" type="button">INSTALL</button>
 </div>
-<script>navigator.serviceWorker?.register("sw.js");</script>
+<script>
+  navigator.serviceWorker?.register("sw.js");
+  // Reload onto a new build — but only for a page that already had a controller. On a first visit the
+  // very first worker's clients.claim() also fires controllerchange, and reloading there is a pointless
+  // flash for every new visitor.
+  const hadController = !!navigator.serviceWorker?.controller;
+  navigator.serviceWorker?.addEventListener("controllerchange", () => { if (hadController) location.reload(); });
+</script>
 <script type="module">
   import { MAPS } from './sim/maps.js';
   import { W, GY } from './sim/cfg.js';
@@ -79,4 +91,11 @@
     nav.append(a);
   }
   seedIn.addEventListener('input', relink);
+
+  // Install prompt: Chrome/Edge only. The button stays hidden on Safari and for anyone already installed.
+  const installBtn = document.getElementById('install');
+  let deferred = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; installBtn.style.display = 'block'; });
+  installBtn.addEventListener('click', () => { installBtn.style.display = 'none'; deferred?.prompt(); deferred = null; });
+  addEventListener('appinstalled', () => { installBtn.style.display = 'none'; deferred = null; });
 </script>

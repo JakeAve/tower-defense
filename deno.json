@@ -7,7 +7,7 @@
     "pre-commit": "deno task check && deno task sw-check && deno task test",
     "pre-push": "deno task check && deno task test",
     "bench": "deno run sim/bench.ts",
-    "serve": "deno run --allow-net --allow-read jsr:@std/http/file-server ."
+    "serve": "deno run --allow-net --allow-read jsr:@std/http/file-server . --port 4507"
   },
   "compilerOptions": {
     "checkJs": true,
