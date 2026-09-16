@@ -75,7 +75,13 @@
 <a href="#" id=snd title="Sound effects" style="position:fixed;top:max(6px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));color:#9aa6b2;font:bold 12px ui-monospace,Menlo,monospace;text-decoration:none;display:flex;align-items:center;gap:4px"><svg width=14 height=12 viewBox="0 0 14 12" fill="currentColor"><path d="M0 4h3l4-4v12L3 8H0z"/><path id=wav d="M9 3.5a3 3 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.5"/><path id=wav2 d="M11 1.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.5"/><path id=mute d="M9 3l4 6M13 3l-4 6" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span id=sndTxt></span></a>
 <div id=rot>▚ ROTATE FOR A BIGGER VIEW</div>
 <div id=boot style="position:fixed;inset:0;display:grid;place-items:center;color:#c2ccd6;font:14px ui-monospace,Menlo,monospace;text-align:center;padding:1em">Loading… if this stays, serve over HTTP: <code>deno task serve</code> → http://localhost:4507/</div>
-<script>navigator.serviceWorker?.register("sw.js");</script>
+<script>
+  navigator.serviceWorker?.register("sw.js");
+  // The manifest no longer locks orientation (the menu is free to rotate), so the game asks for
+  // landscape itself. Only granted in an installed/fullscreen context; iOS has no lock at all,
+  // which is fine — portrait fits, and #rot hints at the better view.
+  screen.orientation?.lock?.("landscape")?.catch(() => {});
+</script>
 <script type="module">
   import { createGame } from './sim/game.js';
   import { W, H, HUD, GY, TP, BP, SPR, MK, DIFF } from './sim/cfg.js';

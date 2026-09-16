@@ -1,6 +1,6 @@
 // @ts-nocheck service-worker globals, not in deno.window lib
 // Cache-first with background refresh. Bump VERSION on deploy to drop stale caches.
-const VERSION = 'gd-v4';
+const VERSION = 'gd-v6';
 // splash.png and the shot-*.png screenshots are deliberately absent: they are install-UI only, never needed offline.
 const ASSETS = [
   './',

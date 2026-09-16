@@ -25,7 +25,8 @@
 <meta name="twitter:image" content="https://jakeave.github.io/golden-dome/og.png">
 <style>
   html, body { margin: 0; min-height: 100%; background: #0b1220; color: #e6edf3; font: bold 14px ui-monospace, Menlo, monospace; }
-  body { display: grid; place-items: center; padding: 24px 12px; box-sizing: border-box; }
+  body { display: grid; grid-template-columns: minmax(0, 900px); justify-content: center;
+         align-content: center; padding: 24px 12px; box-sizing: border-box; }
   h1 { color: #ffc94d; letter-spacing: 0.2em; font-size: 26px; margin: 0 0 4px; text-align: center; }
   p { color: #9aa6b2; margin: 0 0 20px; text-align: center; }
   .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; max-width: 900px; width: 100%; }
@@ -34,14 +35,14 @@
   a.map canvas { width: 100%; image-rendering: pixelated; display: block; background: #63a9e7; }
   a.map b { display: block; color: #ffc94d; margin: 8px 0 2px; letter-spacing: 0.1em; }
   a.map span { color: #c2ccd6; font-weight: normal; font-size: 12px; }
-  .opts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+  .opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 18px; }
   .opts > label, .seg { display: flex; align-items: center; background: #1d222b; border: 2px solid #404a58; }
   .opts > label { padding: 0 10px; gap: 10px; }
   .opts b { color: #77838f; font-size: 11px; letter-spacing: 0.15em; }
   #seed { font: inherit; width: 7em; background: none; color: #ffc94d; border: 0; padding: 8px 0; outline: none; }
   #seed::placeholder { color: #77838f; font-weight: normal; }
   .opts > label:focus-within, .seg:focus-within { border-color: #ffc94d; }
-  .seg { padding: 0; margin: 0; }
+  .seg { padding: 0; margin: 0; flex-wrap: wrap; }
   .seg b { padding: 0 10px; }
   .seg label { position: relative; padding: 8px 10px; color: #c2ccd6; cursor: pointer; border-left: 2px solid #404a58; letter-spacing: 0.1em; }
   .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -63,6 +64,8 @@
 </div>
 <script>
   navigator.serviceWorker?.register("sw.js");
+  // the menu rotates freely; drop any lock play.html left behind
+  screen.orientation?.unlock?.();
   // Reload onto a new build — but only for a page that already had a controller. On a first visit the
   // very first worker's clients.claim() also fires controllerchange, and reloading there is a pointless
   // flash for every new visitor.

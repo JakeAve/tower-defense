@@ -17,7 +17,7 @@ Site: https://jakeave.github.io/golden-dome/ (GitHub Pages, static). `manifest.j
 
 ## The rule
 
-**Any change to a file in `ASSETS` needs a `VERSION` bump** (`gd-v3` → `gd-v4`). Otherwise installed clients keep the old build until the background refresh happens to win. `deno task sw-check` (in pre-commit) enforces this: it fails when a precached file is staged and `VERSION` equals HEAD's. It also fails if an `ASSETS` entry doesn't exist on disk.
+**Any change to a file in `ASSETS` needs a `VERSION` bump** (`gd-vN` → `gd-vN+1`). Otherwise installed clients keep the old build until the background refresh happens to win. `deno task sw-check` (in pre-commit) enforces this: it fails when a precached file is staged and `VERSION` equals HEAD's. It also fails if an `ASSETS` entry doesn't exist on disk.
 
 New asset the game loads at runtime? Add it to `ASSETS` and bump `VERSION`.
 
@@ -42,14 +42,25 @@ The maskable one is a separate file because Android masks it to a circle: the ar
 
 Regenerate from `icon-512.png` with `sips` + PIL; see `docs/plans/2026-09-16-pwa-hardening.md` for the exact recipe.
 
+## Splash
+
+`splash.png` is a 2048² lockup (logo, `GOLDEN DOME`, `MISSILE DEFENSE`) on `#0b1220`, referenced by a single `apple-touch-startup-image` link with no `media` attribute — best-effort; per-device `media` variants only if a real device ignores it.
+
+iOS scale-to-fills a square splash, and crops differently per orientation: a 1206×2622 portrait screen keeps only the central **46% of the width**, a 2622×1206 landscape screen only the central **46% of the height**. So anything that must always be visible has to fit a **central ~942px box**. Regenerate with `python3 .claude/skills/golden-dome-pwa/mksplash.py` from the repo root (needs PIL + Menlo); it auto-fits the type and asserts the safe box — keep the assert.
+
+## Orientation
+
+`manifest.json` says `"orientation": "any"` on purpose — manifest orientation is app-wide, and the map menu should rotate freely. `play.html` asks for landscape itself with `screen.orientation.lock('landscape')`, which only resolves in an installed/fullscreen context and does not exist on iOS at all. That is fine: portrait fits since the `fit()` fix, and `#rot` hints at the better view. Do not put `orientation` back in the manifest — it would re-lock the menu.
+
 ## Screenshots
 
 `shot-wide.png` 1280×720 and `shot-narrow.png` 720×1280 feed Chrome's rich install dialog. `sizes` in the manifest must match the file exactly or Chrome drops them. Regenerate by serving the game, driving it to a busy wave via `window.GD`, and `toDataURL()` on the canvas (backing store is 2× — `FINE = 2`, so 1248×576), then letterbox onto the target size in PIL.
 
-## Other lifecycle bits in play.html
+## Other layout and lifecycle bits
 
 - `visibilitychange` resumes the `AudioContext` — iOS suspends it on background and nothing else brings it back, so sound would die permanently after one task-switch.
 - Screen wake lock is taken on the first user gesture and re-taken on becoming visible; it auto-releases whenever the page hides, so the `release` handler clears the handle.
+- `index.html`'s `body` grid column is `minmax(0, 900px)`, **not** an auto column: an auto column is sized by `.maps`'s max-content (capped at its own `max-width: 900px`), so the menu stayed 900px wide on a 390px phone and ran off-screen.
 - `fit()` measures `documentElement.clientWidth/Height`, **not** `innerWidth/Height` — the latter includes a desktop scrollbar and makes the canvas ~15px too wide. It scales below 1× too; a `Math.max(1, …)` floor used to clip the 624px canvas on any phone in portrait.
 
 ## Verify locally
