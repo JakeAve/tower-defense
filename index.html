@@ -71,6 +71,8 @@
   // flash for every new visitor.
   const hadController = !!navigator.serviceWorker?.controller;
   navigator.serviceWorker?.addEventListener("controllerchange", () => { if (hadController) location.reload(); });
+  // an installed app left on the menu never navigates, so re-check for a deploy on every return
+  addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker?.getRegistration().then(r => r?.update(), () => {}); });
 </script>
 <script type="module">
   import { MAPS } from './sim/maps.js';
